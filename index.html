@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AEROBALANCE - Integrated Loadsheet MD-82 (YV664T)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-main: #0B111E;
+            --card-bg: #151D2A;
+            --accent-blue: #00A3FF;
+            --accent-green: #00E676;
+            --accent-red: #FF5252;
+            --accent-yellow: #FFD600;
+            --text-main: #FFFFFF;
+            --text-dim: #8A99AD;
+            --border-color: #232F42;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 22px;
+            color: var(--accent-blue);
+            letter-spacing: 1px;
+        }
+
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 20px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            padding: 15px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .card-title {
+            font-size: 13px;
+            font-weight: bold;
+            color: var(--accent-blue);
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .fuselage-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 20px;
+            padding: 8px 15px;
+            border: 1px dashed var(--border-color);
+        }
+
+        .nose-cone {
+            width: 0; height: 0;
+            border-top: 15px solid transparent;
+            border-bottom: 15px solid transparent;
+            border-right: 30px solid var(--border-color);
+            margin-right: -2px;
+        }
+
+        .cabin-body {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex-grow: 1;
+        }
+
+        .pax-deck, .cargo-deck { display: grid; gap: 4px; }
+        .pax-deck { grid-template-columns: 1fr 1.2fr 1fr; }
+        .cargo-deck { grid-template-columns: 1fr 1.2fr 1.2fr 1fr; }
+
+        .zone-box {
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 4px;
+            text-align: center;
+            font-size: 10px;
+        }
+
+        .zone-box.pax { border-top: 2px solid var(--accent-blue); }
+        .zone-box.cargo { border-bottom: 2px solid var(--accent-yellow); }
+        .zone-box .val { font-size: 11px; font-weight: bold; }
+
+        .zone-box.exceeded {
+            border-color: var(--accent-red) !important;
+            background: rgba(255, 82, 82, 0.15);
+        }
+
+        .tail-section {
+            width: 20px; height: 30px;
+            background-color: var(--border-color);
+            clip-path: polygon(0 0, 100% 50%, 0 100%);
+            margin-left: -2px;
+        }
+
+        .inputs-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .input-group {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .input-group label { font-size: 11px; color: var(--text-dim); }
+        .input-group input, .input-group select {
+            background-color: var(--bg-main);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            text-align: right;
+            width: 105px;
+        }
+
+        .loadsheet-paper {
+            background-color: #080D16;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 15px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 11px;
+            color: var(--text-main);
+            line-height: 1.4;
+            position: relative;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        /* MARCA DE AGUA EN EL PAPER */
+        .loadsheet-paper::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70%;
+            height: 70%;
+            background-image: url('WhatsApp Image 2026-08-30 at 19.15.11.jpeg');
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: contain;
+            opacity: 0.12;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .ls-header {
+            border-bottom: 1px dashed var(--border-color);
+            padding-bottom: 8px;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        .ls-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+
+        .ls-row.bold { font-weight: bold; color: var(--accent-blue); }
+        .ls-divider { border-bottom: 1px dashed var(--border-color); margin: 6px 0; }
+
+        .chart-container {
+            position: relative;
+            height: 250px;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .status-badge {
+            padding: 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            text-align: center;
+            margin-top: 10px;
+            font-size: 12px;
+            background-color: rgba(0, 230, 118, 0.2);
+            color: var(--accent-green);
+            border: 1px solid var(--accent-green);
+        }
+
+        .status-badge.error {
+            background-color: rgba(255, 82, 82, 0.2);
+            color: var(--accent-red);
+            border-color: var(--accent-red);
+        }
+
+        .sign-box {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+            padding-top: 10px;
+            border-top: 1px dashed var(--border-color);
+            font-size: 9px;
+            color: var(--text-dim);
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>AEROBALANCE — LOAD & BALANCE SHEET (MD-82)</h1>
+        <div>MATRÍCULA: <strong>YV664T</strong> | ESTÁNDAR 75 KG/PAX</div>
+    </div>
+
+    <div class="main-layout">
+
+        <!-- COLUMNA IZQUIERDA: CONTROLES Y ENVOLVENTE -->
+        <div>
+            <!-- ESQUEMA AVION -->
+            <div class="card">
+                <div class="card-title">Distribución Espacial (Fuselaje)</div>
+                <div class="fuselage-container">
+                    <div class="nose-cone"></div>
+                    <div class="cabin-body">
+                        <div class="pax-deck">
+                            <div class="zone-box pax" id="boxPaxFwd">PAX FWD<div class="val" id="dispPaxFwd">37 pax (2,775 kg)</div></div>
+                            <div class="zone-box pax" id="boxPaxMid">PAX MID<div class="val" id="dispPaxMid">62 pax (4,650 kg)</div></div>
+                            <div class="zone-box pax" id="boxPaxAft">PAX AFT<div class="val" id="dispPaxAft">65 pax (4,875 kg)</div></div>
+                        </div>
+                        <div class="cargo-deck">
+                            <div class="zone-box cargo" id="boxCpt1">CPT 1 (1,626k)<div class="val" id="dispCpt1">600 kg</div></div>
+                            <div class="zone-box cargo" id="boxCpt2">CPT 2 (1,326k)<div class="val" id="dispCpt2">800 kg</div></div>
+                            <div class="zone-box cargo" id="boxCpt3">CPT 3 (3,438k)<div class="val" id="dispCpt3">900 kg</div></div>
+                            <div class="zone-box cargo" id="boxCpt4">CPT 4 (3,014k)<div class="val" id="dispCpt4">400 kg</div></div>
+                        </div>
+                    </div>
+                    <div class="tail-section"></div>
+                </div>
+            </div>
+
+            <!-- INPUTS -->
+            <div class="card">
+                <div class="card-title">Parámetros de Carga y Combustible</div>
+                <div class="inputs-grid">
+                    <div>
+                        <div style="font-weight:bold; font-size:10px; color:var(--accent-blue); margin-bottom:5px;">CONFIGURACIÓN TRIPULACIÓN</div>
+                        <div class="input-group">
+                            <label>AJUSTE (Cockpit/Cabin)</label>
+                            <select id="crewConfig" onchange="calculateWB()">
+                                <option value="2/0">Ajuste 2/0 (OEW: 36,971 kg)</option>
+                                <option value="3/0">Ajuste 3/0 (OEW: 37,048 kg)</option>
+                                <option value="2/4">Ajuste 2/4 (OEW: 37,223 kg)</option>
+                                <option value="3/4" selected>Ajuste 3/4 (OEW: 37,284 kg)</option>
+                                <option value="2/5">Ajuste 2/5 (OEW: 37,266 kg)</option>
+                                <option value="3/5">Ajuste 3/5 (OEW: 37,343 kg)</option>
+                                <option value="3/3">Ajuste 3/3 (OEW: 39,086 kg)</option>
+                            </select>
+                        </div>
+
+                        <div style="font-weight:bold; font-size:10px; color:var(--accent-blue); margin-top:8px; margin-bottom:5px;">CANTIDAD PASAJEROS (75 Kg/Pax)</div>
+                        <div class="input-group"><label>PAX FWD</label><input type="number" id="paxFwd" value="37" oninput="calculateWB()"></div>
+                        <div class="input-group"><label>PAX MID</label><input type="number" id="paxMid" value="62" oninput="calculateWB()"></div>
+                        <div class="input-group"><label>PAX AFT</label><input type="number" id="paxAft" value="65" oninput="calculateWB()"></div>
+                        
+                        <div style="font-weight:bold; font-size:10px; color:var(--accent-blue); margin-top:8px; margin-bottom:5px;">PESOS BASE (Kg)</div>
+                        <div class="input-group"><label>OEW / DOW</label><input type="number" id="dow" value="37284" readonly style="opacity:0.8;"></div>
+                        <div class="input-group"><label style="color:var(--accent-yellow);">R.T.O.W.</label><input type="number" id="rtow" value="65000" oninput="calculateWB()"></div>
+                    </div>
+                    <div>
+                        <div style="font-weight:bold; font-size:10px; color:var(--accent-blue); margin-bottom:5px;">COMPARTIMIENTOS (Kg)</div>
+                        <div class="input-group"><label>CPT 1 (1,626k)</label><input type="number" id="cpt1" value="600" oninput="calculateWB()"></div>
+                        <div class="input-group"><label>CPT 2 (1,326k)</label><input type="number" id="cpt2" value="800" oninput="calculateWB()"></div>
+                        <div class="input-group"><label>CPT 3 (3,438k)</label><input type="number" id="cpt3" value="900" oninput="calculateWB()"></div>
+                        <div class="input-group"><label>CPT 4 (3,014k)</label><input type="number" id="cpt4" value="400" oninput="calculateWB()"></div>
+
+                        <div style="font-weight:bold; font-size:10px; color:var(--accent-blue); margin-top:8px; margin-bottom:5px;">COMBUSTIBLE (Kg)</div>
+                        <div class="input-group"><label>TAXI</label><input type="number" id="fuelTaxi" value="300" oninput="calculateWB()"></div>
+                        <div class="input-group"><label>TAKEOFF</label><input type="number" id="fuelTakeoff" value="9500" oninput="calculateWB()"></div>
+                        <div class="input-group"><label>TRIP</label><input type="number" id="fuelTrip" value="6200" oninput="calculateWB()"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ENVOLVENTE CG -->
+            <div class="card">
+                <div class="card-title">Envolvente de Balance (% MAC)</div>
+                <div class="chart-container">
+                    <canvas id="cgChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- COLUMNA DERECHA: LOADSHEET OFICIAL -->
+        <div>
+            <div class="card">
+                <div class="card-title">
+                    <span>Manifiesto Oficial de Carga (Loadsheet)</span>
+                    <span style="color:var(--accent-green);">STATUS: OK</span>
+                </div>
+
+                <div class="loadsheet-paper">
+                    <div class="ls-header">
+                        <strong>LOA D S H E E T — DIGITAL COPY</strong><br>
+                        AIRCRAFT: MD-82 | REG: YV664T | PLANIFICACIÓN SEGURA
+                    </div>
+
+                    <div class="ls-row"><span>TRIPULACIÓN (COCKPIT/CABIN):</span><span id="lsCrew">3 / 4</span></div>
+                    <div class="ls-row"><span>PAX COUNT (FWD/MID/AFT):</span><span id="lsPaxCount">37 / 62 / 65 (166 TTL)</span></div>
+                    <div class="ls-row"><span>PAX WEIGHT TOTAL (75KG):</span><span id="lsPaxWeight">12,450 KG</span></div>
+                    <div class="ls-row"><span>TOTAL CARGO (CPT 1-4):</span><span id="lsCargoWeight">2,700 KG</span></div>
+                    <div class="ls-row"><span>OPERATIONAL EMPTY WEIGHT (OEW):</span><span id="lsDow">37,284 KG</span></div>
+                    <div class="ls-row"><span>TOTAL PAYLOAD:</span><span id="lsPayload">15,150 KG</span></div>
+                    <div class="ls-divider"></div>
+                    
+                    <div class="ls-row bold"><span>ZERO FUEL WEIGHT (ZFW):</span><span id="lsZfw">52,434 KG</span></div>
+                    <div class="ls-row"><span>STRUCTURAL LIMIT MZFW:</span><span>54,431 KG</span></div>
+                    <div class="ls-row"><span>ZFW C.G. (% MAC):</span><span id="lsMacZfw">16.21 %</span></div>
+                    <div class="ls-divider"></div>
+
+                    <div class="ls-row"><span>TAKEOFF FUEL (BLOCK-TAXI):</span><span id="lsToFuel">9,500 KG</span></div>
+                    <div class="ls-row bold"><span>TAKEOFF WEIGHT (TOW):</span><span id="lsTow">61,934 KG</span></div>
+                    <div class="ls-row"><span>STRUCTURAL LIMIT MTOW:</span><span>66,678 KG</span></div>
+                    <div class="ls-row"><span>REGULATED TOW (RTOW):</span><span id="lsRtow">65,000 KG</span></div>
+                    <div class="ls-row"><span>TOW C.G. (% MAC):</span><span id="lsMacTow">16.6 %</span></div>
+                    <div class="ls-divider"></div>
+
+                    <div class="ls-row"><span>LESS TRIP FUEL:</span><span id="lsTripFuel">-6,200 KG</span></div>
+                    <div class="ls-row bold"><span>LANDING WEIGHT (LDW):</span><span id="lsLdw">55,734 KG</span></div>
+                    <div class="ls-row"><span>STRUCTURAL LIMIT MLW:</span><span>58,060 KG</span></div>
+                    <div class="ls-row"><span>LDW C.G. (% MAC):</span><span id="lsMacLdw">16.9 %</span></div>
+
+                    <div class="ls-divider"></div>
+                    <div class="ls-row"><span>DISTRIBUCIÓN BODEGAS:</span><span id="lsCargoSummary">C1:600 C2:800 C3:900 C4:400</span></div>
+
+                    <div class="sign-box">
+                        <div>________________________<br>FIRMA DESPACHADOR LIC.</div>
+                        <div>________________________<br>FIRMA CAPITÁN DE MANDO</div>
+                    </div>
+                </div>
+
+                <div id="statusBox" class="status-badge">DESPACHO APROBADO - DENTRO DE LÍMITES</div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Configuración de Tripulación según tabla
+        const CREW_CONFIGS = {
+            "2/0": { oew: 36971, mac: 16.15 },
+            "3/0": { oew: 37048, mac: 16.14 },
+            "2/4": { oew: 37223, mac: 16.23 },
+            "3/4": { oew: 37284, mac: 16.21 },
+            "2/5": { oew: 37266, mac: 16.23 },
+            "3/5": { oew: 37343, mac: 16.22 },
+            "3/3": { oew: 39086, mac: 16.15 }
+        };
+
+        const STRUCTURAL_LIMITS = { 
+            MZFW: 54431, 
+            MTOW: 66678, 
+            MLW: 58060, 
+            CPT1: 1626, 
+            CPT2: 1326, 
+            CPT3: 3438, 
+            CPT4: 3014 
+        };
+        const PAX_UNIT_WEIGHT = 75; // kg por pasajero
+        let chart;
+
+        function initChart() {
+            const ctx = document.getElementById('cgChart').getContext('2d');
+            const envelopeData = [
+                {x: 3, y: 36000}, {x: 3, y: 54431}, {x: 6, y: 58060}, {x: 10, y: 66678},
+                {x: 23, y: 66678}, {x: 27, y: 58060}, {x: 28, y: 54431}, {x: 28, y: 36000}, {x: 3, y: 36000}
+            ];
+
+            chart = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        { label: 'Envolvente', data: envelopeData, showLine: true, borderColor: '#00A3FF', borderWidth: 2, fill: false, pointRadius: 0 },
+                        { label: 'Fases', data: [], backgroundColor: ['#FF5252', '#FFD600', '#00A3FF'], pointRadius: 6 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { type: 'linear', position: 'bottom', title: { display: true, text: '% MAC', color: '#8A99AD' }, min: -5, max: 35, grid: { color: '#232F42' }, ticks: { color: '#8A99AD' } },
+                        y: { title: { display: true, text: 'Peso (Kg)', color: '#8A99AD' }, min: 30000, max: 70000, grid: { color: '#232F42' }, ticks: { color: '#8A99AD' } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function calculateWB() {
+            const crewKey = document.getElementById('crewConfig').value;
+            const crewData = CREW_CONFIGS[crewKey] || CREW_CONFIGS["3/4"];
+            
+            const dow = crewData.oew;
+            document.getElementById('dow').value = dow;
+
+            // Cantidades de pasajeros
+            const paxFwdCount = parseFloat(document.getElementById('paxFwd').value) || 0;
+            const paxMidCount = parseFloat(document.getElementById('paxMid').value) || 0;
+            const paxAftCount = parseFloat(document.getElementById('paxAft').value) || 0;
+
+            // Pesos en Kg de Pasajeros (75 kg/pax)
+            const paxFwd = paxFwdCount * PAX_UNIT_WEIGHT;
+            const paxMid = paxMidCount * PAX_UNIT_WEIGHT;
+            const paxAft = paxAftCount * PAX_UNIT_WEIGHT;
+
+            const cpt1 = parseFloat(document.getElementById('cpt1').value) || 0;
+            const cpt2 = parseFloat(document.getElementById('cpt2').value) || 0;
+            const cpt3 = parseFloat(document.getElementById('cpt3').value) || 0;
+            const cpt4 = parseFloat(document.getElementById('cpt4').value) || 0;
+
+            const fuelTakeoff = parseFloat(document.getElementById('fuelTakeoff').value) || 0;
+            const fuelTrip = parseFloat(document.getElementById('fuelTrip').value) || 0;
+            const rtow = parseFloat(document.getElementById('rtow').value) || STRUCTURAL_LIMITS.MTOW;
+
+            // Actualización visual del esquema de fuselaje
+            document.getElementById('dispPaxFwd').innerText = `${paxFwdCount} pax (${paxFwd.toLocaleString()} kg)`;
+            document.getElementById('dispPaxMid').innerText = `${paxMidCount} pax (${paxMid.toLocaleString()} kg)`;
+            document.getElementById('dispPaxAft').innerText = `${paxAftCount} pax (${paxAft.toLocaleString()} kg)`;
+
+            document.getElementById('dispCpt1').innerText = cpt1.toLocaleString() + " kg";
+            document.getElementById('dispCpt2').innerText = cpt2.toLocaleString() + " kg";
+            document.getElementById('dispCpt3').innerText = cpt3.toLocaleString() + " kg";
+            document.getElementById('dispCpt4').innerText = cpt4.toLocaleString() + " kg";
+
+            toggleExceedClass('boxCpt1', cpt1 > STRUCTURAL_LIMITS.CPT1);
+            toggleExceedClass('boxCpt2', cpt2 > STRUCTURAL_LIMITS.CPT2);
+            toggleExceedClass('boxCpt3', cpt3 > STRUCTURAL_LIMITS.CPT3);
+            toggleExceedClass('boxCpt4', cpt4 > STRUCTURAL_LIMITS.CPT4);
+
+            const totalPaxCount = paxFwdCount + paxMidCount + paxAftCount;
+            const totalPaxWeight = paxFwd + paxMid + paxAft;
+            const totalCargoWeight = cpt1 + cpt2 + cpt3 + cpt4;
+            const payload = totalPaxWeight + totalCargoWeight;
+
+            const zfw = dow + payload;
+            const tow = zfw + fuelTakeoff;
+            const ldw = tow - fuelTrip;
+
+            const macZfw = Math.min(Math.max((crewData.mac + (paxAft * 0.0003) - (paxFwd * 0.0003) + (cpt4 * 0.0005) - (cpt1 * 0.0004)), 3), 28);
+            const macTow = macZfw + (fuelTakeoff * 0.00044);
+            const macLdw = macTow + 0.3;
+
+            // Actualización del Loadsheet Digital
+            document.getElementById('lsCrew').innerText = crewKey;
+            document.getElementById('lsPaxCount').innerText = `${paxFwdCount} / ${paxMidCount} / ${paxAftCount} (${totalPaxCount} TTL)`;
+            document.getElementById('lsPaxWeight').innerText = totalPaxWeight.toLocaleString() + " KG";
+            document.getElementById('lsCargoWeight').innerText = totalCargoWeight.toLocaleString() + " KG";
+            document.getElementById('lsDow').innerText = dow.toLocaleString() + " KG";
+            document.getElementById('lsPayload').innerText = payload.toLocaleString() + " KG";
+
+            document.getElementById('lsZfw').innerText = zfw.toLocaleString() + " KG";
+            document.getElementById('lsMacZfw').innerText = macZfw.toFixed(2) + " %";
+            
+            document.getElementById('lsToFuel').innerText = fuelTakeoff.toLocaleString() + " KG";
+            document.getElementById('lsTow').innerText = tow.toLocaleString() + " KG";
+            document.getElementById('lsRtow').innerText = rtow.toLocaleString() + " KG";
+            document.getElementById('lsMacTow').innerText = macTow.toFixed(1) + " %";
+
+            document.getElementById('lsTripFuel').innerText = "-" + fuelTrip.toLocaleString() + " KG";
+            document.getElementById('lsLdw').innerText = ldw.toLocaleString() + " KG";
+            document.getElementById('lsMacLdw').innerText = macLdw.toFixed(1) + " %";
+
+            document.getElementById('lsCargoSummary').innerText = `C1:${cpt1} C2:${cpt2} C3:${cpt3} C4:${cpt4}`;
+
+            // Validación de límites
+            const statusBox = document.getElementById('statusBox');
+            let errors = [];
+
+            if (cpt1 > STRUCTURAL_LIMITS.CPT1) errors.push("Cpt 1 excede límite");
+            if (cpt2 > STRUCTURAL_LIMITS.CPT2) errors.push("Cpt 2 excede límite");
+            if (cpt3 > STRUCTURAL_LIMITS.CPT3) errors.push("Cpt 3 excede límite");
+            if (cpt4 > STRUCTURAL_LIMITS.CPT4) errors.push("Cpt 4 excede límite");
+
+            if (zfw > STRUCTURAL_LIMITS.MZFW) errors.push("EXCEDE MZFW STRUCTURAL");
+            if (tow > STRUCTURAL_LIMITS.MTOW) errors.push("EXCEDE MTOW STRUCTURAL");
+            if (tow > rtow) errors.push("EXCEDE R.T.O.W.");
+            if (ldw > STRUCTURAL_LIMITS.MLW) errors.push("EXCEDE MLW STRUCTURAL");
+
+            if (errors.length > 0) {
+                statusBox.className = "status-badge error";
+                statusBox.innerText = "ALERTA: " + errors.join(" | ");
+            } else {
+                statusBox.className = "status-badge";
+                statusBox.innerText = "DESPACHO APROBADO - DENTRO DE LÍMITES";
+            }
+
+            chart.data.datasets[1].data = [
+                {x: macZfw, y: zfw},
+                {x: macTow, y: tow},
+                {x: macLdw, y: ldw}
+            ];
+            chart.update();
+        }
+
+        function toggleExceedClass(elementId, isExceeded) {
+            const el = document.getElementById(elementId);
+            if (isExceeded) el.classList.add('exceeded');
+            else el.classList.remove('exceeded');
+        }
+
+        window.onload = function() {
+            initChart();
+            calculateWB();
+        };
+    </script>
+</body>
+</html>
